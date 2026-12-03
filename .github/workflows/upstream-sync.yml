@@ -1,6 +1,8 @@
 name: Upstream sync
 
 on:
+  push:
+    branches: [master]
   schedule:
     - cron: '23 2 * * *'
   workflow_dispatch:
@@ -111,7 +113,8 @@ jobs:
   publish:
     needs: [prepare, verify]
     if: >-
-      (github.event_name == 'schedule' && vars.AUTO_SYNC_ENABLED == 'true') ||
+      (github.event_name == 'schedule' && (vars.AUTO_SYNC_ENABLED == 'true' ||
+        (github.repository == 'wangtao94/gitee-cli' && vars.AUTO_SYNC_ENABLED != 'false'))) ||
       (github.event_name == 'workflow_dispatch' && inputs.apply)
     runs-on: ubuntu-latest
     permissions:

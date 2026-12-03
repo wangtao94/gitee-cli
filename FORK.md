@@ -22,6 +22,6 @@
 ## GitHub Actions
 
 - `CI` 保留上游质量门禁。 `Fork builds` 在 PR、master push 和手动触发时编译五个平台，并上传二进制与 SHA256 校验值，不自动发 Release。
-- 新 fork 先在 **Actions** 启用 workflows，再手动运行 **Upstream sync**（保持 `apply` 关闭做一次 dry run）。要让每天的任务在验证后更新 `master`，在 **Settings → Secrets and variables → Actions → Variables** 设置 `AUTO_SYNC_ENABLED=true`。无需配置个人 PAT。
+- `master` 推送会触发上游同步的只读检查；也可手动运行 **Upstream sync**，不勾 `apply` 就不会写入。计划任务每天 02:23 UTC 运行，`wangtao94/gitee-cli` 默认在检查通过后更新 `master`。如要暂停定时写入，设仓库变量 `AUTO_SYNC_ENABLED=false`；其他 fork 需显式设为 `true`。GitHub Actions 和定时工作流须处于启用状态。无需配置个人 PAT。
 - 同步从指定 upstream 的 `master` 创建候选合并提交。遇到冲突、构建或测试失败、工作流或核心来源策略变更、目标分支移动时，不发布。构建与测试任务只读，写入任务不执行候选代码，并仅推送已验证的提交，不强推。
 - GitHub 的内建 token 不会在同步 push 后再触发 push workflows；同步在更新之前单独跑 vet、race tests 和相同五个平台的编译，并在同步运行里上传候选提交的构建产物。仓库分支规则仍生效。若 master 只准通过 PR 合入，直推会被拒绝，交给人工评审，不应关闭保护。
