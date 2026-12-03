@@ -9,8 +9,9 @@
     }
   },
 
+  "trusted_api_origins": ["https://your-company.gitee.com"],
+
   "hosts": {
-    "_comment": "支持多个 host，用于同时管理 gitee.com 与企业私有部署实例",
     "gitee.com": {
       "token": "<your-access-token>",
       "username": "<your-gitee-username>",

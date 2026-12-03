@@ -49,17 +49,13 @@ func queryArgs(verb string) cobra.PositionalArgs {
 	}
 }
 
-// newSearchClient creates a client; token is optional for public search endpoints.
-// Uses ResolveAPIBaseURL so an enterprise host (via --hostname or auth switch)
-// resolves to the right API base, rather than falling back to the hardcoded
-// gitee.com default inside api.NewClient.
-func newSearchClient() *api.Client {
-	hostname := cmd.ResolveHostname()
-	token := cmd.GlobalToken
+// newSearchClient allows unauthenticated searches on trusted API origins.
+func newSearchClient(rt *cmd.Runtime) (*api.Client, error) {
+	token := rt.Token
 	if token == "" {
-		token = config.GetToken(hostname)
+		token = config.GetToken(rt.Hostname)
 	}
-	return api.NewClient(token, cmd.ResolveAPIBaseURL(hostname), cmd.GlobalVerbose, cmd.GlobalTimeout)
+	return cmd.NewAPIClientWithToken(rt, token)
 }
 
 // ----- repos -----
@@ -125,9 +121,12 @@ func init() {
 }
 
 func runSearchRepos(c *cobra.Command, args []string) error {
-	_ = cmd.RuntimeFromCmd(c)
+	rt := cmd.RuntimeFromCmd(c)
 	q := args[0]
-	client := newSearchClient()
+	client, err := newSearchClient(rt)
+	if err != nil {
+		return err
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cmd.GlobalTimeout)*time.Second)
 	defer cancel()
@@ -255,9 +254,12 @@ var searchIssuesCmd = &cobra.Command{
 }
 
 func runSearchIssues(c *cobra.Command, args []string) error {
-	_ = cmd.RuntimeFromCmd(c)
+	rt := cmd.RuntimeFromCmd(c)
 	q := args[0]
-	client := newSearchClient()
+	client, err := newSearchClient(rt)
+	if err != nil {
+		return err
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cmd.GlobalTimeout)*time.Second)
 	defer cancel()
@@ -302,9 +304,12 @@ var searchUsersCmd = &cobra.Command{
 }
 
 func runSearchUsers(c *cobra.Command, args []string) error {
-	_ = cmd.RuntimeFromCmd(c)
+	rt := cmd.RuntimeFromCmd(c)
 	q := args[0]
-	client := newSearchClient()
+	client, err := newSearchClient(rt)
+	if err != nil {
+		return err
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cmd.GlobalTimeout)*time.Second)
 	defer cancel()
@@ -351,10 +356,13 @@ If the API returns a 404, code search is not enabled for that instance.`,
 }
 
 func runSearchCode(c *cobra.Command, args []string) error {
-	_ = cmd.RuntimeFromCmd(c)
+	rt := cmd.RuntimeFromCmd(c)
 	// args[0] is guaranteed by queryArgs (friendly "query is required").
 	q := args[0]
-	client := newSearchClient()
+	client, err := newSearchClient(rt)
+	if err != nil {
+		return err
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cmd.GlobalTimeout)*time.Second)
 	defer cancel()
@@ -412,10 +420,13 @@ If the API returns a 404, commit search is not enabled for that instance.`,
 }
 
 func runSearchCommits(c *cobra.Command, args []string) error {
-	_ = cmd.RuntimeFromCmd(c)
+	rt := cmd.RuntimeFromCmd(c)
 	// args[0] is guaranteed by queryArgs (friendly "query is required").
 	q := args[0]
-	client := newSearchClient()
+	client, err := newSearchClient(rt)
+	if err != nil {
+		return err
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cmd.GlobalTimeout)*time.Second)
 	defer cancel()

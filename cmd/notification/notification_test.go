@@ -341,9 +341,11 @@ func TestNotificationFlagsCoveredInAgentHelp(t *testing.T) {
 func withAPIClientGlobals(t *testing.T, serverURL string) *cmd.Runtime {
 	t.Helper()
 	return &cmd.Runtime{
-		APIURL:  serverURL,
-		Token:   "test-token",
-		Timeout: 30,
+		APIURL:            serverURL,
+		Hostname:          strings.TrimPrefix(serverURL, "http://"),
+		TrustedAPIOrigins: []string{serverURL},
+		Token:             "test-token",
+		Timeout:           30,
 	}
 }
 

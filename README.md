@@ -516,3 +516,7 @@ CI 由 `.github/workflows/ci.yml`（GitHub Actions）与 `.workflow/ci.yml`（Gi
 如果这个项目帮到了你——或者帮到了你的 Agent——可以请我喝杯咖啡：
 
 ![Buy Me Coffee](./etc/BuyMeCoffe.jpg)
+
+## Fork 安全配置与自动同步
+
+如使用带来源校验的 fork，请参考 [API 信任列表、企业实例迁移和 GitHub Actions](FORK.md)。

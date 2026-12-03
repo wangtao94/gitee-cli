@@ -188,10 +188,12 @@ func TestRunAPIWithFieldFlag(t *testing.T) {
 	var out strings.Builder
 	apiCmd.SetOut(&out)
 	apiCmd.SetContext(cmd.SetContext(context.Background(), &cmd.Runtime{
-		AgentHelp: true,
-		APIURL:    ts.URL,
-		Token:     "test-token",
-		Timeout:   30,
+		AgentHelp:         true,
+		APIURL:            ts.URL,
+		Hostname:          strings.TrimPrefix(ts.URL, "http://"),
+		TrustedAPIOrigins: []string{ts.URL},
+		Token:             "test-token",
+		Timeout:           30,
 	}))
 	if err := runAPI(apiCmd, []string{"POST", "/user/repos"}); err != nil {
 		t.Fatalf("runAPI with --field failed: %v", err)
@@ -233,9 +235,11 @@ func TestRunAPIRawFlagOnAPICmd(t *testing.T) {
 	var out strings.Builder
 	apiCmd.SetOut(&out)
 	apiCmd.SetContext(cmd.SetContext(context.Background(), &cmd.Runtime{
-		APIURL:  ts.URL,
-		Token:   "test-token",
-		Timeout: 30,
+		APIURL:            ts.URL,
+		Hostname:          strings.TrimPrefix(ts.URL, "http://"),
+		TrustedAPIOrigins: []string{ts.URL},
+		Token:             "test-token",
+		Timeout:           30,
 	}))
 	if err := runAPI(apiCmd, []string{"GET", "/user"}); err != nil {
 		t.Fatalf("runAPI with --raw failed: %v", err)
@@ -286,9 +290,11 @@ func TestRunRawPaginateReadsInvokedFlags(t *testing.T) {
 	var out strings.Builder
 	rawCmd.SetOut(&out)
 	rawCmd.SetContext(cmd.SetContext(context.Background(), &cmd.Runtime{
-		APIURL:  ts.URL,
-		Token:   "test-token",
-		Timeout: 30,
+		APIURL:            ts.URL,
+		Hostname:          strings.TrimPrefix(ts.URL, "http://"),
+		TrustedAPIOrigins: []string{ts.URL},
+		Token:             "test-token",
+		Timeout:           30,
 	}))
 	if err := runRaw(rawCmd, []string{"GET", "/user/repos"}); err != nil {
 		t.Fatalf("runRaw --paginate: %v", err)

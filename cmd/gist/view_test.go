@@ -67,10 +67,12 @@ func TestGistViewRawFetchFailureEmitsStderrWarning(t *testing.T) {
 
 	errC := make(chan error, 1)
 	viewCmd.SetContext(cmd.SetContext(context.Background(), &cmd.Runtime{
-		APIURL:  ts.URL,
-		Token:   "test-token",
-		Timeout: 30,
-		Output:  "table",
+		APIURL:            ts.URL,
+		Hostname:          strings.TrimPrefix(ts.URL, "http://"),
+		TrustedAPIOrigins: []string{ts.URL},
+		Token:             "test-token",
+		Timeout:           30,
+		Output:            "table",
 	}))
 	go func() { errC <- runView(viewCmd, []string{"abc123def"}) }()
 

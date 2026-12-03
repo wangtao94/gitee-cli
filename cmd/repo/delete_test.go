@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"gitee-cli/cmd"
@@ -37,9 +38,11 @@ func TestRepoDeleteNonInteractiveWithoutYesCancels(t *testing.T) {
 	deleteFlags.yes = false // force the prompt path
 
 	deleteCmd.SetContext(cmd.SetContext(context.Background(), &cmd.Runtime{
-		APIURL:  ts.URL,
-		Token:   "test-token",
-		Timeout: 30,
+		APIURL:            ts.URL,
+		Hostname:          strings.TrimPrefix(ts.URL, "http://"),
+		TrustedAPIOrigins: []string{ts.URL},
+		Token:             "test-token",
+		Timeout:           30,
 	}))
 	err := runDelete(deleteCmd, []string{"owner/repo-to-delete"})
 	if err != nil {
@@ -70,9 +73,11 @@ func TestRepoDeleteWithYesSkipsPromptAndDeletes(t *testing.T) {
 	deleteFlags.yes = true
 
 	deleteCmd.SetContext(cmd.SetContext(context.Background(), &cmd.Runtime{
-		APIURL:  ts.URL,
-		Token:   "test-token",
-		Timeout: 30,
+		APIURL:            ts.URL,
+		Hostname:          strings.TrimPrefix(ts.URL, "http://"),
+		TrustedAPIOrigins: []string{ts.URL},
+		Token:             "test-token",
+		Timeout:           30,
 	}))
 	err := runDelete(deleteCmd, []string{"owner/repo-to-delete"})
 	if err != nil {

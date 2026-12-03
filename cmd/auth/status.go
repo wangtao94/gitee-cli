@@ -173,7 +173,7 @@ func statusTokenSource(rt *cmd.Runtime) string {
 	if rt != nil && rt.Token != "" {
 		return "--token flag"
 	}
-	if os.Getenv("GITEE_TOKEN") != "" {
+	if rt != nil && rt.Hostname == "gitee.com" && os.Getenv("GITEE_TOKEN") != "" {
 		return "GITEE_TOKEN environment variable"
 	}
 	return "config file"

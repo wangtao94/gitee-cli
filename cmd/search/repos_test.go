@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"gitee-cli/cmd"
+	"gitee-cli/internal/config"
 
 	"github.com/spf13/cobra"
 )
@@ -26,8 +27,13 @@ func isolateSearchGlobals(t *testing.T, apiURL string) {
 	cmd.GlobalAPIURL = apiURL
 	cmd.GlobalOutput = "table"
 	cmd.GlobalTimeout = 5
-	t.Setenv("GITEE_TOKEN", "test-token")
+	t.Setenv("GITEE_TOKEN", "")
 	t.Setenv("HOME", t.TempDir())
+	host := strings.TrimPrefix(apiURL, "http://")
+	t.Setenv("GITEE_HOSTNAME", host)
+	if err := config.Save(&config.Settings{TrustedAPIOrigins: []string{apiURL}}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // captureStderr runs f with os.Stderr redirected to a pipe and returns

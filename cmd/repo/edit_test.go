@@ -81,9 +81,11 @@ func captureEditRequest(t *testing.T, args []string) map[string]interface{} {
 	t.Cleanup(ts.Close)
 
 	editCmd.SetContext(cmd.SetContext(context.Background(), &cmd.Runtime{
-		APIURL:  ts.URL,
-		Token:   "test-token",
-		Timeout: 30,
+		APIURL:            ts.URL,
+		Hostname:          strings.TrimPrefix(ts.URL, "http://"),
+		TrustedAPIOrigins: []string{ts.URL},
+		Token:             "test-token",
+		Timeout:           30,
 	}))
 	require.NoError(t, editCmd.Flags().Parse(args))
 	require.NoError(t, runEdit(editCmd, args))

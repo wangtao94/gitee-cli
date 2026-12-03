@@ -56,9 +56,11 @@ func TestViewNilHeadBaseNoPanic(t *testing.T) {
 
 	// If the nil guard is missing, this will panic (fatal).
 	viewCmd.SetContext(cmd.SetContext(context.Background(), &cmd.Runtime{
-		APIURL:  ts.URL,
-		Token:   "test-token",
-		Timeout: 30,
+		APIURL:            ts.URL,
+		Hostname:          strings.TrimPrefix(ts.URL, "http://"),
+		TrustedAPIOrigins: []string{ts.URL},
+		Token:             "test-token",
+		Timeout:           30,
 	}))
 	if err := runView(viewCmd, []string{"42"}); err != nil {
 		t.Fatalf("runView failed: %v", err)

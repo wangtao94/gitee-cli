@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"time"
@@ -50,14 +52,21 @@ func NewClient(token, baseURL string, verbose bool, timeout int) *Client {
 			if resp != nil && resp.Request != nil {
 				method = resp.Request.Method
 			}
-			if method != "GET" {
+			if method != "GET" || errors.Is(err, ErrUntrustedOrigin) {
 				return false
 			}
 			return err != nil || resp.StatusCode() >= 500
 		})
 
-	if token != "" {
-		r.SetHeader("Authorization", "token "+token)
+	base, _ := url.Parse(baseURL)
+	allowed, _ := parseOrigin(base)
+	guard := originTransport{base: r.GetClient().Transport, allowed: allowed, token: token}
+	r.SetTransport(guard)
+	r.GetClient().CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		return guard.check(req.URL, req.Host)
 	}
 
 	if verbose {

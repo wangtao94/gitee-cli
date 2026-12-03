@@ -2,9 +2,12 @@ package cmd
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -214,13 +217,32 @@ func TestResolveHostnameUsesEnv(t *testing.T) {
 // HOME plus the given extra environment entries.
 func runThrowawayBinary(t *testing.T, bin string, extraEnv []string, args ...string) (string, error) {
 	t.Helper()
-	cmd := exec.Command(bin, args...)
-	cmd.Env = append([]string{
-		"HOME=" + t.TempDir(),
+	child := exec.Command(bin, args...)
+	home := t.TempDir()
+	child.Env = append([]string{
+		"HOME=" + home,
 		"PATH=/usr/bin:/bin",
 	}, extraEnv...)
-	out, err := cmd.CombinedOutput()
+	out, err := child.CombinedOutput()
 	return string(out), err
+}
+
+// Use the same explicit settings opt-in as production for local HTTP fixtures.
+func runStubBinary(t *testing.T, bin, endpoint string, extraEnv []string, args ...string) (string, error) {
+	t.Helper()
+	host := strings.TrimPrefix(endpoint, "http://")
+	home := t.TempDir()
+	dir := filepath.Join(home, ".gitee-cli")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	settings := fmt.Sprintf(`{"trusted_api_origins":[%q],"hosts":{%q:{"token":"stub"}}}`, endpoint, host)
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(settings), 0600); err != nil {
+		t.Fatal(err)
+	}
+	return runThrowawayBinary(t, bin, append([]string{
+		"HOME=" + home, "GITEE_HOSTNAME=" + host, "GITEE_API_URL=" + endpoint,
+	}, extraEnv...), args...)
 }
 
 // TestOutputFlagRejectsUnsupportedFormats is the CLI-level contract for -o:
@@ -367,9 +389,7 @@ func TestEnvLimitCapsListResults(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			srv, perPages := newStubAPIServer(t)
-			out, err := runThrowawayBinary(t, bin, []string{
-				"GITEE_TOKEN=stub",
-				"GITEE_API_URL=" + srv.URL,
+			out, err := runStubBinary(t, bin, srv.URL, []string{
 				"GITEE_LIMIT=1",
 			}, tc.args...)
 			if err != nil {
@@ -400,9 +420,7 @@ func TestEnvLimitCapsStatus(t *testing.T) {
 	bin := buildThrowawayBinary(t)
 	srv, perPages := newStubAPIServer(t)
 
-	out, err := runThrowawayBinary(t, bin, []string{
-		"GITEE_TOKEN=stub",
-		"GITEE_API_URL=" + srv.URL,
+	out, err := runStubBinary(t, bin, srv.URL, []string{
 		"GITEE_LIMIT=1",
 	}, "status", "-R", "owner/repo", "-o", "json")
 	if err != nil {
@@ -426,9 +444,7 @@ func TestEnvVerboseTracesToStderr(t *testing.T) {
 	bin := buildThrowawayBinary(t)
 	srv, _ := newStubAPIServer(t)
 
-	out, err := runThrowawayBinary(t, bin, []string{
-		"GITEE_TOKEN=stub",
-		"GITEE_API_URL=" + srv.URL,
+	out, err := runStubBinary(t, bin, srv.URL, []string{
 		"GITEE_VERBOSE=1",
 	}, "repo", "list", "-o", "json")
 	if err != nil {

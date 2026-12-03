@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"gitee-cli/cmd"
@@ -288,10 +289,12 @@ func TestGistCommentsSendsPageAndPerPage(t *testing.T) {
 	commentsFlags.page = 2
 
 	commentsCmd.SetContext(cmd.SetContext(context.Background(), &cmd.Runtime{
-		AgentHelp: true,
-		APIURL:    ts.URL,
-		Token:     "test-token",
-		Timeout:   30,
+		AgentHelp:         true,
+		APIURL:            ts.URL,
+		Hostname:          strings.TrimPrefix(ts.URL, "http://"),
+		TrustedAPIOrigins: []string{ts.URL},
+		Token:             "test-token",
+		Timeout:           30,
 	}))
 	if err := runGistComments(commentsCmd, []string{"abc123def"}); err != nil {
 		t.Fatalf("runGistComments failed: %v", err)
@@ -325,9 +328,11 @@ func TestGistCommentsClampsPerPageTo100(t *testing.T) {
 	commentsFlags.page = 1
 
 	commentsCmd.SetContext(cmd.SetContext(context.Background(), &cmd.Runtime{
-		APIURL:  ts.URL,
-		Token:   "test-token",
-		Timeout: 30,
+		APIURL:            ts.URL,
+		Hostname:          strings.TrimPrefix(ts.URL, "http://"),
+		TrustedAPIOrigins: []string{ts.URL},
+		Token:             "test-token",
+		Timeout:           30,
 	}))
 	if err := runGistComments(commentsCmd, []string{"abc123def"}); err != nil {
 		t.Fatalf("runGistComments failed: %v", err)
@@ -362,10 +367,12 @@ func TestGistCommentsClientSideTruncation(t *testing.T) {
 	commentsFlags.page = 1
 
 	commentsCmd.SetContext(cmd.SetContext(context.Background(), &cmd.Runtime{
-		APIURL:  ts.URL,
-		Token:   "test-token",
-		Timeout: 30,
-		Output:  "json",
+		APIURL:            ts.URL,
+		Hostname:          strings.TrimPrefix(ts.URL, "http://"),
+		TrustedAPIOrigins: []string{ts.URL},
+		Token:             "test-token",
+		Timeout:           30,
+		Output:            "json",
 	}))
 	if err := runGistComments(commentsCmd, []string{"abc123def"}); err != nil {
 		t.Fatalf("runGistComments failed: %v", err)

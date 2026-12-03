@@ -18,8 +18,9 @@ type Settings struct {
 			Email string `json:"email"`
 		} `json:"user"`
 	} `json:"git"`
-	Hosts       map[string]HostConfig `json:"hosts"`
-	Preferences Preferences           `json:"preferences"`
+	Hosts             map[string]HostConfig `json:"hosts"`
+	TrustedAPIOrigins []string              `json:"trusted_api_origins,omitempty"`
+	Preferences       Preferences           `json:"preferences"`
 }
 
 type HostConfig struct {
@@ -102,9 +103,9 @@ func Save(s *Settings) error {
 }
 
 // GetToken returns the token for the given hostname.
-// Priority: envvar GITEE_TOKEN > settings file
+// GITEE_TOKEN is scoped to gitee.com; enterprise tokens are stored per host.
 func GetToken(hostname string) string {
-	if t := os.Getenv("GITEE_TOKEN"); t != "" {
+	if t := os.Getenv("GITEE_TOKEN"); hostname == "gitee.com" && t != "" {
 		return t
 	}
 	s, err := Load()

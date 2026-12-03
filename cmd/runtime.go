@@ -25,20 +25,21 @@ import (
 // the same flag bindings, but new code SHOULD use RuntimeFrom(ctx).
 // Once all call sites are migrated, the globals will be removed.
 type Runtime struct {
-	Token        string
-	Hostname     string
-	Output       string
-	Verbose      bool
-	APIURL       string
-	Timeout      int
-	Repo         string
-	NoColor      bool
-	AgentHelp    bool
-	Paginate     bool
-	Page         int
-	PerPage      int
-	Limit        int
-	NoExtensions bool
+	Token             string
+	Hostname          string
+	Output            string
+	Verbose           bool
+	APIURL            string
+	TrustedAPIOrigins []string
+	Timeout           int
+	Repo              string
+	NoColor           bool
+	AgentHelp         bool
+	Paginate          bool
+	Page              int
+	PerPage           int
+	Limit             int
+	NoExtensions      bool
 }
 
 type runtimeKey struct{}
@@ -66,21 +67,26 @@ func RuntimeFromContext(ctx context.Context) *Runtime { return RuntimeFrom(ctx) 
 // priority is captured; callers should use RuntimeFrom(ctx) to retrieve
 // an already-frozen Runtime, or call NewRuntime directly in tests.
 func NewRuntime(hostname string) *Runtime {
+	var trusted []string
+	if settings, err := config.Load(); err == nil {
+		trusted = settings.TrustedAPIOrigins
+	}
 	return &Runtime{
-		Token:        GlobalToken,
-		Hostname:     hostname,
-		Output:       GlobalOutput,
-		Verbose:      GlobalVerbose,
-		APIURL:       GlobalAPIURL,
-		Timeout:      GlobalTimeout,
-		Repo:         GlobalRepo,
-		NoColor:      NoColor,
-		AgentHelp:    GlobalAgentHelp,
-		Paginate:     GlobalPaginate,
-		Page:         GlobalPage,
-		PerPage:      GlobalPerPage,
-		Limit:        GlobalLimit,
-		NoExtensions: GlobalNoExtensions,
+		Token:             GlobalToken,
+		Hostname:          hostname,
+		Output:            GlobalOutput,
+		Verbose:           GlobalVerbose,
+		APIURL:            GlobalAPIURL,
+		TrustedAPIOrigins: trusted,
+		Timeout:           GlobalTimeout,
+		Repo:              GlobalRepo,
+		NoColor:           NoColor,
+		AgentHelp:         GlobalAgentHelp,
+		Paginate:          GlobalPaginate,
+		Page:              GlobalPage,
+		PerPage:           GlobalPerPage,
+		Limit:             GlobalLimit,
+		NoExtensions:      GlobalNoExtensions,
 	}
 }
 
@@ -112,7 +118,6 @@ func NewAPIClientFrom(rt *Runtime) (*api.Client, error) {
 	if hostname == "" {
 		hostname = "gitee.com"
 	}
-
 	token := rt.Token
 	if token == "" {
 		token = config.GetToken(hostname)
@@ -121,9 +126,22 @@ func NewAPIClientFrom(rt *Runtime) (*api.Client, error) {
 		return nil, fmt.Errorf("not authenticated. Set GITEE_TOKEN or run 'gitee auth login'")
 	}
 
+	return NewAPIClientWithToken(rt, token)
+}
+
+// NewAPIClientWithToken also handles login and public search. Every CLI entry
+// point must validate local trust before building its HTTP client.
+func NewAPIClientWithToken(rt *Runtime, token string) (*api.Client, error) {
+	hostname := rt.Hostname
+	if hostname == "" {
+		hostname = "gitee.com"
+	}
 	baseURL := rt.APIURL
 	if baseURL == "" {
 		baseURL = fmt.Sprintf("https://%s/api/v5", hostname)
+	}
+	if err := api.ValidateBaseURL(baseURL, hostname, rt.TrustedAPIOrigins); err != nil {
+		return nil, fmt.Errorf("%w: select the matching --hostname and configure trusted_api_origins in settings.json", err)
 	}
 	return api.NewClient(token, baseURL, rt.Verbose, rt.Timeout), nil
 }
