@@ -96,9 +96,11 @@ func TestCheckoutNilHeadNoPanic(t *testing.T) {
 			}
 		}()
 		checkoutCmd.SetContext(cmd.SetContext(context.Background(), &cmd.Runtime{
-			APIURL:  ts.URL,
-			Token:   "test-token",
-			Timeout: 30,
+			APIURL:            ts.URL,
+			Hostname:          strings.TrimPrefix(ts.URL, "http://"),
+			TrustedAPIOrigins: []string{ts.URL},
+			Token:             "test-token",
+			Timeout:           30,
 		}))
 		if err := runCheckout(checkoutCmd, []string{"99999"}); err != nil {
 			// The git checkout step should succeed; any error here is

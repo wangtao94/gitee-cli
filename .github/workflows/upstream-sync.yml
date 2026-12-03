@@ -1,0 +1,143 @@
+name: Upstream sync
+
+on:
+  push:
+    branches: [master]
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Update the fork after checks pass
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitee-upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.event.repository.fork && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    outputs:
+      base: ${{ steps.merge.outputs.base }}
+      candidate: ${{ steps.merge.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: merge
+        name: Prepare a merge without running upstream code
+        shell: bash
+        run: |
+          base=$(git rev-parse HEAD)
+          git fetch --no-tags https://github.com/AndersHsueh/gitee-cli.git refs/heads/master
+          upstream=$(git rev-parse FETCH_HEAD)
+          if git merge-base --is-ancestor "$upstream" "$base"; then
+            echo "Already up to date."
+            exit 0
+          fi
+          git -c core.hooksPath=/dev/null -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            merge --no-edit --no-ff "$upstream"
+          git diff --quiet "$base" HEAD -- .github/workflows .github/actions .gitmodules \
+            internal/api/origin.go internal/api/origin_test.go || {
+              echo "::error::Upstream changes to automation or the origin policy require manual review."
+              exit 1
+            }
+          candidate=$(git rev-parse HEAD)
+          git branch --no-track sync-candidate "$candidate"
+          git bundle create "$RUNNER_TEMP/sync.bundle" refs/heads/sync-candidate "^$base"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "candidate=$candidate" >> "$GITHUB_OUTPUT"
+      - if: steps.merge.outputs.candidate != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: upstream-sync-candidate
+          path: ${{ runner.temp }}/sync.bundle
+          if-no-files-found: error
+          retention-days: 2
+
+  verify:
+    needs: prepare
+    if: needs.prepare.outputs.candidate != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.base }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: upstream-sync-candidate
+          path: ${{ runner.temp }}
+      - name: Check out the candidate by verified SHA
+        env:
+          CANDIDATE: ${{ needs.prepare.outputs.candidate }}
+        run: |
+          git fetch "$RUNNER_TEMP/sync.bundle" refs/heads/sync-candidate
+          test "$(git rev-parse FETCH_HEAD)" = "$CANDIDATE"
+          git checkout --detach "$CANDIDATE"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build and test the candidate
+        run: |
+          go vet ./...
+          go test -race -count=1 ./...
+          mkdir -p dist
+          while read -r os arch suffix; do
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+              -o "dist/gitee-$os-$arch$suffix" ./cmd/gitee
+          done <<'TARGETS'
+          linux amd64
+          linux arm64
+          darwin amd64
+          darwin arm64
+          windows amd64 .exe
+          TARGETS
+          (cd dist; sha256sum gitee-* > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sync-binaries-${{ needs.prepare.outputs.candidate }}
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: [prepare, verify]
+    if: >-
+      (github.event_name == 'schedule' && (vars.AUTO_SYNC_ENABLED == 'true' ||
+        (github.repository == 'wangtao94/gitee-cli' && vars.AUTO_SYNC_ENABLED != 'false'))) ||
+      (github.event_name == 'workflow_dispatch' && inputs.apply)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.base }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: upstream-sync-candidate
+          path: ${{ runner.temp }}
+      - name: Advance master to the tested SHA without force pushing
+        env:
+          BASE: ${{ needs.prepare.outputs.base }}
+          CANDIDATE: ${{ needs.prepare.outputs.candidate }}
+        run: |
+          git fetch "$RUNNER_TEMP/sync.bundle" refs/heads/sync-candidate
+          test "$(git rev-parse FETCH_HEAD)" = "$CANDIDATE"
+          git merge-base --is-ancestor "$BASE" "$CANDIDATE"
+          git diff --quiet "$BASE" "$CANDIDATE" -- .github/workflows .github/actions .gitmodules \
+            internal/api/origin.go internal/api/origin_test.go
+          remote_base=$(git ls-remote --exit-code origin refs/heads/master | cut -f1)
+          test "$remote_base" = "$BASE"
+          git push origin "$CANDIDATE:refs/heads/master"

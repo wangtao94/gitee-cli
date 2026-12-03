@@ -1,0 +1,41 @@
+name: Fork builds
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build distributable binaries
+        run: |
+          mkdir -p dist
+          while read -r os arch suffix; do
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+              -o "dist/gitee-$os-$arch$suffix" ./cmd/gitee
+          done <<'TARGETS'
+          linux amd64
+          linux arm64
+          darwin amd64
+          darwin arm64
+          windows amd64 .exe
+          TARGETS
+          (cd dist; sha256sum gitee-* > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gitee-binaries-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error

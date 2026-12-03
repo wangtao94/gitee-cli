@@ -23,9 +23,11 @@ func withCommentMockServer(t *testing.T, h http.HandlerFunc) *cmd.Runtime {
 	ts := httptest.NewServer(h)
 	t.Cleanup(ts.Close)
 	return &cmd.Runtime{
-		APIURL:  ts.URL,
-		Token:   "test-token",
-		Timeout: 30,
+		APIURL:            ts.URL,
+		Hostname:          strings.TrimPrefix(ts.URL, "http://"),
+		TrustedAPIOrigins: []string{ts.URL},
+		Token:             "test-token",
+		Timeout:           30,
 	}
 }
 

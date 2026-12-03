@@ -68,9 +68,11 @@ func TestListSendsPerPageAndPage(t *testing.T) {
 	listFlags.page = 2
 
 	listCmd.SetContext(cmd.SetContext(context.Background(), &cmd.Runtime{
-		APIURL:  ts.URL,
-		Token:   "test-token",
-		Timeout: 30,
+		APIURL:            ts.URL,
+		Hostname:          strings.TrimPrefix(ts.URL, "http://"),
+		TrustedAPIOrigins: []string{ts.URL},
+		Token:             "test-token",
+		Timeout:           30,
 	}))
 
 	if err := runList(listCmd, nil); err != nil {
@@ -105,9 +107,11 @@ func TestListClampsPerPageTo100(t *testing.T) {
 	listFlags.limit = 200
 
 	listCmd.SetContext(cmd.SetContext(context.Background(), &cmd.Runtime{
-		APIURL:  ts.URL,
-		Token:   "test-token",
-		Timeout: 30,
+		APIURL:            ts.URL,
+		Hostname:          strings.TrimPrefix(ts.URL, "http://"),
+		TrustedAPIOrigins: []string{ts.URL},
+		Token:             "test-token",
+		Timeout:           30,
 	}))
 
 	if err := runList(listCmd, nil); err != nil {

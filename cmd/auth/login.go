@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"gitee-cli/cmd"
-	"gitee-cli/internal/api"
 	"gitee-cli/internal/config"
 	"gitee-cli/pkg/types"
 
@@ -37,8 +36,8 @@ func init() {
 }
 
 func runLogin(cobraCmd *cobra.Command, args []string) error {
-	_ = cmd.RuntimeFromCmd(cobraCmd)
-	hostname := cmd.ResolveHostname()
+	rt := cmd.RuntimeFromCmd(cobraCmd)
+	hostname := rt.Hostname
 
 	// Resolve the effective token. The local --token flag (registered
 	// in init() above) shadows the persistent --token flag bound to
@@ -58,9 +57,12 @@ func runLogin(cobraCmd *cobra.Command, args []string) error {
 
 	// Build a client just for verification — don't pollute rt.Token
 	// with the resolved token, since status.go and NewAPIClient read it back.
-	apiClient := api.NewClient(token, apiBaseURL(hostname), cmd.GlobalVerbose, cmd.GlobalTimeout)
+	apiClient, err := cmd.NewAPIClientWithToken(rt, token)
+	if err != nil {
+		return err
+	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(cmd.GlobalTimeout)*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(rt.Timeout)*time.Second)
 	defer cancel()
 
 	var user types.User
@@ -81,10 +83,6 @@ func runLogin(cobraCmd *cobra.Command, args []string) error {
 	bold := color.New(color.Bold).SprintFunc()
 	fmt.Printf("%s Logged in to %s as %s\n", green("✓"), bold(hostname), bold(user.Login))
 	return nil
-}
-
-func apiBaseURL(hostname string) string {
-	return cmd.ResolveAPIBaseURL(hostname)
 }
 
 // persistToken writes a fresh token + username into ~/.gitee-cli/settings.json

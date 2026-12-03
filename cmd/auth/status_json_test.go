@@ -25,11 +25,12 @@ func TestRunStatusJSONAuthenticated(t *testing.T) {
 	var buf bytes.Buffer
 	statusCmd.SetOut(&buf)
 	statusCmd.SetContext(cmd.SetContext(context.Background(), &cmd.Runtime{
-		Token:    "secret-token-value",
-		APIURL:   ts.URL,
-		Timeout:  5,
-		Output:   "json",
-		Hostname: "gitee.com",
+		Token:             "secret-token-value",
+		APIURL:            ts.URL,
+		Hostname:          strings.TrimPrefix(ts.URL, "http://"),
+		TrustedAPIOrigins: []string{ts.URL},
+		Timeout:           5,
+		Output:            "json",
 	}))
 	if err := runStatus(statusCmd, nil); err != nil {
 		t.Fatal(err)
