@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-var ErrUntrustedOrigin = errors.New("Gitee API origin is not trusted")
+var ErrUntrustedOrigin = errors.New("untrusted Gitee API origin")
 
 type origin struct{ scheme, host, port string }
 
